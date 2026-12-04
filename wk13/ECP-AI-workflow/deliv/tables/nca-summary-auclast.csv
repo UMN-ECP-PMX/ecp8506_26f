@@ -1,0 +1,2 @@
+start,end,N,auclast,cmax,tmax,clast.obs,half.life,adj.r.squared,lambda.z,lambda.z.time.first,lambda.z.n.points,span.ratio,aucinf.obs,aucpext.obs
+0,Inf,12,98.7 [22.5],8.65 [17.0],"1.14 [0.630, 3.55]",1.28 [42.3],"7.36 [0.742], n=9","0.997 [0.00331], n=9",0.0868 [21.9],"8.90 [2.03, 9.38]","3.00 [3.00, 7.00]","2.34 [9.28], n=9","105 [16.4], n=9","11.3 [2.28], n=9"

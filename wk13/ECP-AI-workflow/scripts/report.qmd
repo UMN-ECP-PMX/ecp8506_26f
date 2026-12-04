@@ -1,0 +1,258 @@
+---
+title: "xyz222 PK Report: NCA and Population PK Models"
+author: "Mutaz Jaber"
+date: today
+format:
+  html:
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    embed-resources: true
+    code-fold: true
+    fig-width: 6
+    fig-height: 5
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+<!--
+Project:  ECP-AI-workflow
+Path:     scripts/report.qmd
+Author:   Mutaz Jaber
+Created:  2026-12-04
+Render:   quarto render scripts/report.qmd --execute-dir . (from the project root)
+-->
+
+```{r}
+#| label: setup
+library(tidyverse)
+library(knitr)
+library(nlmixr2)
+library(xpose)
+library(xpose.nlmixr2)
+
+theme_set(theme_bw())
+tab <- function(x, digits = 3, ...) kable(x, digits = digits, ...)
+
+data <- read_csv("data/xyz222-pk.csv", show_col_types = FALSE)
+conc <- read_csv("data/derived/nca-conc.csv", show_col_types = FALSE)
+nca <- read_csv("deliv/tables/nca-individual.csv", show_col_types = FALSE)
+nca_summ <- read_csv("deliv/tables/nca-summary.csv", show_col_types = FALSE)
+lz <- read_csv("data/derived/nca-lambdaz-fit.csv", show_col_types = FALSE)
+
+fits <- list(
+  base = readRDS("data/derived/popPK-fit-1cmt-oral.rds"),
+  lag = readRDS("data/derived/popPK-fit-1cmt-oral-lag.rds")
+)
+model_names <- c(base = "Model 1: 1-cmt oral", lag = "Model 2: 1-cmt oral + lag time")
+comparison <- read_csv("deliv/tables/popPK-model-comparison.csv", show_col_types = FALSE)
+```
+
+# Summary
+
+```{r}
+n_id <- n_distinct(data$ID)
+n_obs <- sum(data$EVID == 0)
+n_acc <- sum(nca$ACCEPTED)
+```
+
+- Data: `r n_id` subjects, `r n_obs` concentration records after a single oral dose (about 320 mg, units not specified in the data).
+- NCA (PKNCA): `r n_acc` of `r n_id` subjects met the terminal-phase acceptance criteria.
+- Two one-compartment population PK models with first-order absorption and proportional error were fitted with nlmixr2 (FOCEI): without and with an absorption lag time.
+- Adding the lag time improved the fit substantially (dOFV `r round(comparison$dOFV[2], 1)`, dAIC `r round(comparison$dAIC[2], 1)`).
+
+# Data
+
+```{r}
+#| label: fig-data
+#| fig-cap: "Observed concentration-time profiles (log scale), one line per subject."
+ggplot(conc, aes(TIME, DV, group = ID)) +
+  geom_line(colour = "grey50") + geom_point() +
+  scale_y_log10() +
+  labs(x = "Time (h)", y = "Concentration")
+```
+
+```{r}
+data %>%
+  filter(EVID == 101) %>%
+  summarise(across(c(AMT, WT), list(n = ~n(), mean = mean, sd = sd, min = min, max = max))) %>%
+  pivot_longer(everything(), names_to = c("variable", ".value"), names_sep = "_") %>%
+  tab(caption = "Dose (AMT) and weight (WT) summary, one record per subject.")
+```
+
+# Non-compartmental analysis
+
+## Methods
+
+NCA was performed with PKNCA for the extravascular route over 0 to infinity. Half-life was
+estimated from the terminal log-linear regression selected by PKNCA (best adjusted R²).
+A subject's fit was accepted when **adjusted R² > 0.9**, **span ratio ≥ 2** and
+**AUC extrapolated < 20%**. Results of rejected subjects are kept in the individual table but
+excluded from the half-life, AUCinf and fit-metric summaries; Cmax and Tmax use all subjects.
+
+## Individual results
+
+```{r}
+nca %>%
+  select(ID, AUCINF, CMAX, TMAX, HALFLIFE, ADJ_R2, SPAN_RATIO, AUC_EXTRAP_PCT, ACCEPTED) %>%
+  tab(caption = "Individual NCA parameters and terminal-phase fit metrics.")
+```
+
+```{r}
+rejected <- nca %>% filter(!ACCEPTED)
+rejected %>%
+  transmute(ID,
+            reason = paste0(
+              if_else(!PASS_ADJ_R2, "adj R2; ", ""),
+              if_else(!PASS_SPAN, "span ratio; ", ""),
+              if_else(!PASS_EXTRAP, "AUC extrapolated; ", ""))) %>%
+  tab(caption = "Subjects failing the acceptance criteria.")
+```
+
+## Summary
+
+```{r}
+nca_summ %>% t() %>% as.data.frame() %>% rownames_to_column("parameter") %>%
+  set_names(c("parameter", "summary")) %>%
+  tab(caption = "PKNCA summary. Geometric mean [CV%] for Cmax and AUCinf; median [range] for Tmax; mean [SD] for the others; n = accepted subjects.")
+```
+
+## Terminal-phase fits
+
+```{r}
+#| label: fig-lz
+#| fig-width: 9
+#| fig-height: 7
+#| fig-cap: "Log-linear terminal regression per subject (red points: used in the fit)."
+d <- conc %>%
+  left_join(lz, by = "ID") %>%
+  filter(DV > 0) %>%
+  mutate(terminal = TIME >= lambda.z.time.first,
+         panel = sprintf("ID %d (adj R2 = %.3f, %s)", ID, ADJ_R2,
+                         if_else(ACCEPTED, "accepted", "rejected")))
+
+lines <- d %>%
+  filter(terminal) %>%
+  group_by(ID, panel) %>%
+  group_modify(~ {
+    m <- lm(log(DV) ~ TIME, data = .x)
+    tibble(TIME = seq(min(.x$TIME), max(conc$TIME), length.out = 50)) %>%
+      mutate(DV = exp(predict(m, newdata = .)))
+  }) %>%
+  ungroup()
+
+ggplot(d, aes(TIME, DV)) +
+  geom_line(data = lines, colour = "firebrick") +
+  geom_point(aes(colour = terminal)) +
+  scale_colour_manual(values = c(`TRUE` = "firebrick", `FALSE` = "grey50"),
+                      labels = c(`TRUE` = "Used in fit", `FALSE` = "Not used"), name = NULL) +
+  scale_y_log10() +
+  facet_wrap(~panel) +
+  labs(x = "Time (h)", y = "Concentration (log scale)") +
+  theme(legend.position = "bottom", strip.text = element_text(size = 7))
+```
+
+# Population PK models
+
+Both models use first-order absorption from a depot into a central compartment with linear
+elimination and a proportional residual error, with log-normal between-subject variability on
+ka, CL/F and V/F. Model 2 adds an absorption lag time (`alag(depot)`). Estimation: FOCEI.
+Observations at time 0 were excluded (pre-dose; a zero concentration cannot be used with a
+proportional error model).
+
+## Parameter estimates
+
+```{r}
+imap_dfr(fits, ~ as_tibble(.x$parFixedDf, rownames = "parameter") %>%
+           transmute(model = model_names[[.y]], parameter,
+                     estimate = `Back-transformed`, `%RSE`, `BSV(CV%)`, `Shrink(SD)%`)) %>%
+  tab(caption = "Parameter estimates (back-transformed). Units are not specified in the data; ka is per hour, tlag is in hours.")
+```
+
+## Model comparison
+
+```{r}
+comparison %>%
+  tab(caption = "Fit statistics. dOFV, dAIC and dBIC are relative to Model 1; LRT p-value tests the single extra parameter.")
+```
+
+```{r}
+best <- comparison$model[which.min(comparison$AIC)]
+```
+
+By AIC and BIC the preferred model is **`r best`**. The likelihood-ratio test of the lag time
+is highly significant (p = `r signif(comparison$LRT_p[2], 2)`).
+
+## Goodness of fit
+
+```{r}
+#| results: asis
+#| fig-width: 5
+#| fig-height: 5
+for (nm in names(fits)) {
+  xpdb <- xpose_data_nlmixr2(fits[[nm]])
+  cat("\n\n### ", model_names[[nm]], "\n\n", sep = "")
+  plots <- list(
+    dv_vs_pred(xpdb, title = NULL, subtitle = NULL, caption = NULL),
+    dv_vs_ipred(xpdb, title = NULL, subtitle = NULL, caption = NULL),
+    res_vs_pred(xpdb, res = "CWRES", title = NULL, subtitle = NULL, caption = NULL),
+    res_vs_idv(xpdb, res = "CWRES", title = NULL, subtitle = NULL, caption = NULL),
+    res_qq(xpdb, res = "CWRES", title = NULL, subtitle = NULL, caption = NULL),
+    eta_distrib(xpdb, title = NULL, subtitle = NULL, caption = NULL)
+  )
+  for (p in plots) print(p)
+}
+```
+
+## Individual fits
+
+```{r}
+#| results: asis
+#| fig-width: 9
+#| fig-height: 7
+for (nm in names(fits)) {
+  cat("\n\n### ", model_names[[nm]], "\n\n", sep = "")
+  d <- as_tibble(fits[[nm]]) %>%
+    mutate(ID = factor(ID, levels = sort(unique(as.numeric(as.character(ID))))))
+  p <- ggplot(d, aes(TIME)) +
+    geom_line(aes(y = PRED, linetype = "PRED"), colour = "blue") +
+    geom_line(aes(y = IPRED, linetype = "IPRED"), colour = "red") +
+    geom_point(aes(y = DV)) +
+    scale_linetype_manual(values = c(PRED = "dashed", IPRED = "solid"), name = NULL) +
+    facet_wrap(~ID, labeller = label_both) +
+    labs(x = "Time (h)", y = "Concentration") +
+    theme(legend.position = "bottom")
+  print(p)
+}
+```
+
+## Visual predictive check
+
+```{r}
+#| results: asis
+#| fig-width: 6
+#| fig-height: 5
+set.seed(1234)
+for (nm in names(fits)) {
+  cat("\n\n### ", model_names[[nm]], "\n\n", sep = "")
+  print(vpcPlot(fits[[nm]], n = 500, show = list(obs_dv = TRUE),
+                xlab = "Time (h)", ylab = "Concentration"))
+}
+```
+
+# Conclusions
+
+- NCA gave a geometric mean Cmax of `r nca_summ$cmax`, median Tmax of `r nca_summ$tmax` h
+  and (accepted subjects) mean half-life of `r nca_summ$half.life` h.
+- The population PK model with absorption lag time describes the data better than the model
+  without it (lower OFV, AIC and BIC); CL/F and V/F are consistent between models and with NCA.
+- Between-subject variability on ka is large in both models and should be interpreted with caution;
+  FOCEI reported that the base model's final objective value may not be at a true minimum.
+
+# Reproducibility
+
+```{r}
+sessionInfo()
+```

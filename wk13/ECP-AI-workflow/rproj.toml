@@ -1,0 +1,16 @@
+[project]
+name = "ECP-AI-workflow"
+version = "0.1.0"
+type = "project"
+
+[dependencies]
+R = ">= 4.5"
+PKNCA = "*"
+nlmixr2 = "*"
+tidyverse = "*"
+pmtables = { git = "https://github.com/metrumresearchgroup/pmtables.git", ref = "metrumresearchgroup/pmtables" }
+pmplots = { git = "https://github.com/metrumresearchgroup/pmplots.git", ref = "metrumresearchgroup/pmplots" }
+mrggsave = { git = "https://github.com/metrumresearchgroup/mrggsave.git", ref = "metrumresearchgroup/mrggsave" }
+xpose = "*"
+"xpose.nlmixr2" = "*"
+vpc = "*"
