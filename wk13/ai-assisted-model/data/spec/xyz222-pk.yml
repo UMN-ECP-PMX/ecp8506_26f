@@ -1,0 +1,34 @@
+SETUP__:
+  description: XYZ222 PK analysis data set; single oral dose, 12 subjects
+  projectnumber: xyz222
+  data_path: ..
+  data_stem: xyz222-pk
+ID:
+  short: Subject identifier
+  type: numeric
+  range: [1, 12]
+TIME:
+  short: Time after dose
+  unit: hour
+  range: [0, 25]
+DV:
+  short: Plasma concentration
+  unit: mg/L
+  range: [0, 12]
+  comment: Zero on dosing records
+AMT:
+  short: Dose amount
+  unit: mg
+  range: [0, 330]
+  comment: Zero on observation records
+EVID:
+  short: Event identifier
+  values: {Observation: 0, Dose: 101}
+CMT:
+  short: Compartment
+  values: {Depot: 1, Central: 2}
+WT:
+  short: Body weight
+  unit: kg
+  range: [50, 90]
+  comment: Baseline; constant within subject

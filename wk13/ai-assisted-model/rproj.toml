@@ -1,0 +1,23 @@
+[project]
+name = "ai-assisted-model"
+version = "0.1.0"
+type = "project"
+
+[dependencies]
+R = ">= 4.5"
+mrgsolve = "*"
+PKNCA = "*"
+tidyverse = "*"
+patchwork = "*"
+yspec = { version = "*", repository = "mpn" }
+fs = "*"
+cli = "*"
+pmtables = { version = "*", repository = "mpn" }
+pmplots = { version = "*", repository = "mpn" }
+mrggsave = { version = "*", repository = "mpn" }
+units = "*"
+nlmixr2 = "*"
+
+[[repository]]
+name = "mpn"
+url = "https://mpn.metworx.com/snapshots/stable/2026-11-18"
