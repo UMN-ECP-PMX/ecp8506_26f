@@ -1,0 +1,19 @@
+title: University of Minnesota
+author: University of Minnesota
+version: 1.0.0
+contributes:
+  formats:
+    revealjs:
+      theme: [default, uofm.scss]
+      width: 1280
+      height: 720
+      center: false
+      slide-number: true
+      footer: "University of Minnesota"
+      logo: uofm.png
+      embed-resources: true
+      transition: none
+      title-slide-attributes:
+        data-background-gradient: "linear-gradient(to right, #5E0015 0, #5E0015 36px, #FFFFFF 36px)"
+      filters:
+        - uofm.lua
