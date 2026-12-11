@@ -1,0 +1,97 @@
+/*-- scss:defaults --*/
+$presentation-font-size-root: 32px;
+$body-color: #2F2F2F;
+$link-color: #5E0015;
+$presentation-heading-font: "Roboto", sans-serif;
+$presentation-heading-color: #2F2F2F;
+$presentation-heading-font-weight: 700;
+$font-family-sans-serif: "Lato", sans-serif;
+
+/*-- scss:rules --*/
+// Palette
+// Maroon #5E0015  Gold #FFCC33  Light gold #FFF6D6
+// Grays: #2F2F2F  #595959(80%)  #808080(60%)  #A9A9A9(40%)  #D4D4D4(20%)
+
+.reveal { color: #2F2F2F; }
+
+// Titles: Roboto bold, small green rule (the one place green accents regularly)
+.reveal h1 { font-size: 2.4em; }
+.reveal h2 {
+  font-size: 1.55em;
+  padding-bottom: .2em;
+  border-bottom: 3px solid #FFCC33;
+}
+.reveal h3 { color: #5E0015; font-size: 1.1em; }
+.reveal strong { color: #5E0015; }
+.reveal a { color: #5E0015; }
+.reveal ul li::marker, .reveal ol li::marker { color: #5E0015; }
+
+.reveal .slide-logo { max-height: 3.2rem !important; height: 3.2rem !important; }
+
+// Footer, numbers, captions in gray tints
+.reveal .footer, .reveal .slide-number { font-size: 14px; color: #808080; }
+.reveal .aside, .reveal figcaption, .reveal .quarto-figure figcaption { color: #808080; font-size: .6em; }
+
+// Title slide: left aligned, light gold background
+.reveal #title-slide { text-align: left; padding-top: 140px; }
+.reveal #title-slide h1.title { font-size: 2.4em; color: #2F2F2F; }
+.reveal #title-slide .subtitle { font-size: 1.1em; color: #5E0015; margin-bottom: 1.2em; }
+.reveal #title-slide .author, .reveal #title-slide .date { font-size: .8em; color: #595959; }
+
+// Section dividers: maroon background (set by uofm.lua)
+.reveal .slides > section.level1 > h1,
+.reveal .slides > section > h1 {
+  color: #FFFFFF; border-left: 10px solid #FFCC33; padding-left: .5em; text-align: left;
+}
+
+// Closing slide
+.reveal section.closing { text-align: center; }
+.reveal section.closing h2 { border-bottom: none; font-size: 2.4em; }
+.reveal section.closing .mission { font-size: 1em; color: #5E0015; max-width: 700px; margin-left: auto; margin-right: auto; }
+
+// Callouts: brand fills, left rule
+.reveal .callout { border-radius: 4px; border: none !important; border-left: 8px solid #FFCC33 !important; background: #FFF6D6; box-shadow: none; }
+.reveal .callout .callout-title, .reveal .callout-header { background: transparent !important; font-weight: 700; color: #2F2F2F; }
+.reveal .callout-body { color: #2F2F2F; }
+.reveal .callout.callout-style-default.callout-note { border-left-color: #FFCC33 !important; background: #FFF6D6; }
+.reveal .callout.callout-style-default.callout-tip { border-left-color: #FFCC33 !important; background: #FFF6D6; }
+.reveal .callout.callout-style-default.callout-important { border-left-color: #FE7C76 !important; background: #FEE5E4; }
+.reveal .callout.callout-style-default.callout-warning { border-left-color: #FFCC33 !important; background: #FFF6D6; }
+.reveal .callout.callout-style-default.callout-caution { border-left-color: #A570A0 !important; background: #FFF6D6; }
+
+// Tables: maroon header, light gold banding
+.reveal table { font-size: .8em; border-collapse: collapse; }
+.reveal table thead th, .reveal table th {
+  background: #5E0015; color: #fff; font-family: "Roboto", sans-serif; font-weight: 500;
+  border-bottom: none; padding: .35em .6em;
+}
+.reveal table td { padding: .3em .6em; border-bottom: 1px solid #D4D4D4; }
+.reveal table tbody tr:nth-child(even) td { background: #F3F3F3; }
+
+// Code
+.reveal pre, .reveal code { background: #F3F3F3; color: #2F2F2F; }
+.reveal pre code { background: transparent; }
+
+// Figures
+.reveal img { border-radius: 2px; }
+
+// Wide tables: let the last (text) column take the space
+.reveal table { width: 100%; }
+.reveal section.smaller { font-size: .85em; }
+
+// Title slide: white with a single maroon bar down the left edge (gradient set in _extension.yml); title block centered
+.reveal .slides > section#title-slide { text-align: center !important; padding-top: 0; display: flex !important; flex-direction: column; justify-content: center; height: 100%; }
+.reveal #title-slide, .reveal #title-slide * { text-align: center !important; }
+.reveal #title-slide h1.title { border-left: none; padding-left: 0; color: #2F2F2F; }
+.reveal #title-slide .quarto-title-authors { display: flex; justify-content: center; }
+.reveal #title-slide .quarto-title-author, .reveal #title-slide .quarto-title-author-name { font-size: .8em; color: #595959; padding: 0; margin: 0; }
+.reveal #title-slide .quarto-title-meta { justify-content: center; }
+
+// Dark (maroon) section slides: light footer/number
+.reveal.has-dark-background .footer, .reveal.has-dark-background .slide-number { color: #D4D4D4; }
+// The logo has a white background, so hide it on dark section slides
+.reveal.has-dark-background .slide-logo { display: none !important; }
+
+// Bullets on dark (maroon) section slides: white, since maroon markers vanish on the maroon background
+.reveal section.level1 ul li::marker,
+.reveal section.level1 ol li::marker { color: #FFFFFF; }

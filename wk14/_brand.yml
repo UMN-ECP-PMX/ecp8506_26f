@@ -1,0 +1,44 @@
+meta:
+  name: University of Minnesota
+  link: https://www.umn.edu
+
+color:
+  palette:
+    maroon: "#5E0015"
+    gold: "#FFCC33"
+    light-gold: "#FFF6D6"
+    dark-gold: "#FFDE7A"
+    moonless-night: "#2F2F2F"
+    moonless-80: "#595959"
+    moonless-60: "#808080"
+    moonless-40: "#A9A9A9"
+    moonless-20: "#D4D4D4"
+    white: "#FFFFFF"
+  foreground: moonless-night
+  background: white
+  primary: maroon
+  secondary: gold
+  success: "#5B7F2B"
+  info: "#008EAA"
+  warning: gold
+  danger: maroon
+  light: light-gold
+  dark: moonless-night
+
+typography:
+  fonts:
+    - family: Roboto
+      source: google
+      weight: [400, 500, 700]
+    - family: Lato
+      source: google
+      weight: [400, 700]
+  base: Lato
+  headings:
+    family: Roboto
+    weight: bold
+    color: moonless-night
+  monospace-block:
+    background-color: moonless-20
+  link:
+    color: maroon
