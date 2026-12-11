@@ -3,12 +3,14 @@
 [ PKMODEL ] cmt = "GUT CENT PERIPH", depot = TRUE
 
 [ PARAM ]  
-WT = 70, AGE = 35, EGFR = 90, ALB = 4.5
+WT = 70, AGE = 35, EGFR = 90, ALB = 4.5, POP = 0
 
 [ NMEXT ] 
 project = ".."
 root = "cppfile"
 run = 106
+
+[ PARAM ] THETA9 = log(0.79)
 
 [ PK ]
 V2WT   = LOG(WT/70.0);
@@ -18,10 +20,11 @@ CLAGE  = LOG(AGE/35.0)*THETA(7);
 V3WT   = LOG(WT/70.0);
 QWT    = LOG(WT/70.0)*0.75;
 CLALB  = LOG(ALB/4.5)*THETA(8);
+CLPOP   = THETA(9)*POP;
 
 KA   = EXP(THETA(1) + ETA(1));
 V2   = EXP(THETA(2) + V2WT + ETA(2));
-CL   = EXP(THETA(3) + CLWT + CLEGFR + CLAGE + CLALB + ETA(3));
+CL   = EXP(THETA(3) + CLWT + CLEGFR + CLAGE + CLALB + CLPOP + ETA(3));
 V3   = EXP(THETA(4) + V3WT);
 Q    = EXP(THETA(5) + QWT);  
 

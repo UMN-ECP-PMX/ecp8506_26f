@@ -6,11 +6,13 @@ library(readr)
 #' - the mean is unchanged
 infile <- "data/boot/boot-106.csv"
 outfile <- "data/boot/boot-106-b.csv"
-factor <- 49
+factor <- 9
 
 boot <- read_csv(infile, col_types = cols(run = col_character()))
 
 m <- mean(boot$THETA6)
 boot$THETA6 <- m + sqrt(factor) * (boot$THETA6 - m)
+
+boot$THETA9 <- rnorm(nrow(boot), log(0.79), sqrt(0.04))
 
 write_csv(boot, outfile)
