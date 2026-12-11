@@ -1,5 +1,5 @@
 /*-- scss:defaults --*/
-$presentation-font-size-root: 36px;
+$presentation-font-size-root: 32px;
 $body-color: #2F2F2F;
 $link-color: #5E0015;
 $presentation-heading-font: "Roboto", sans-serif;
@@ -91,3 +91,7 @@ $font-family-sans-serif: "Lato", sans-serif;
 .reveal.has-dark-background .footer, .reveal.has-dark-background .slide-number { color: #D4D4D4; }
 // The logo has a white background, so hide it on dark section slides
 .reveal.has-dark-background .slide-logo { display: none !important; }
+
+// Bullets on dark (maroon) section slides: white, since maroon markers vanish on the maroon background
+.reveal section.level1 ul li::marker,
+.reveal section.level1 ol li::marker { color: #FFFFFF; }

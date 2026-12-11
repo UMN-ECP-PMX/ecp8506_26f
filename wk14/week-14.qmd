@@ -6,6 +6,7 @@ date: "12/11/2026"
 format:
   uofm-revealjs:
     scrollable: true
+    footer: "ECP8506 Fall 2026"
 editor: visual
 ---
 
@@ -13,9 +14,16 @@ editor: visual
 
 - Forest plot introduction
 - Hands-on
+  - install
+  - simpar
+  - mrgsim.sa
+  - simple forest plot
+  - multivariable simulations
 
-## Forest plot introduction {.smaller}
+## Forest plot introduction {style="font-size: 28px"}
 
+::::: columns
+::: {.column width="50%"}
 - Traditionally, forest plot used to display results of multiple clinical
   studies[^1].
   - Extensively used in Cross-study meta-analyses.
@@ -25,24 +33,30 @@ editor: visual
   - Simulation with uncertainty on fixed effect parameters.
   - Visualize the covariate effect on simulated parameters of interest (e.g.,
     AUC, Cmax, T\>MIC, etc).
+:::
+
+::: {.column width="50%"}
+![](pics/meta1.png)
+:::
+:::::
 
 [^1]: Marier et al. 2022. CPT:PSP
 
 [^2]: FDA Guidance for Industry: PopPK. 02/2022
 
-## A forest plot example[^3] {.smaller}
+## A (pmx) forest plot example[^3]
 
 [^3]: Jonsson and Nyberg. 2024. CPT:PSP
 
 ![](pics/fp1.jpg)
 
-## Interpretation of a forest plot[^4] {.smaller}
+## Interpretation of a forest plot[^4]
 
 [^4]: Jonsson and Nyberg. 2024. CPT:PSP
 
 ![](pics/fp2.jpg)
 
-## Simulation workflow {.smaller}
+## Simulation workflow
 
 - Acquire parameter uncertainty distributions (covariance matrix, bootstrap, SIR
   or Bayesian posterior).
@@ -68,13 +82,13 @@ editor: visual
 
 - Plotting the simulation.
 
-## Simulation workflow[^5] {.smaller}
+## Simulation workflow[^5]
 
 [^5]: Marier et al. 2022. CPT:PSP
 
 ![](pics/fp3.jpg)
 
-## Advantages and disadvantages[^6] [^7] {.smaller}
+## Advantages and disadvantages[^6] [^7]
 
 [^6]: Marier et al. 2022. CPT:PSP
 
@@ -94,13 +108,14 @@ editor: visual
   - Non-plausible scenrios can be obtained by varying covariates at a time.
   - Only assessing "marginal effects".
 
-## Forest plot with both uncertainty and variability[^8] {.smaller}
+<!--
+## Forest plot with both uncertainty and variability[^8]
 
 [^8]: Marier et al. 2022. CPT:PSP
 
 ![](pics/fp5.png){width="50%"}
 
-## Simulation workflow {.smaller}
+## Simulation workflow
 
 - Simulate a large and realistic covariate distribution (virtual population).
 
@@ -124,13 +139,13 @@ editor: visual
 
 - Plotting the simulation.
 
-## Forest plot with both uncertainty and variability[^9] {.smaller}
+## Forest plot with both uncertainty and variability[^9]
 
 [^9]: Marier et al. 2022. CPT:PSP
 
 ![](pics/fp4.jpg){width="80%"}
 
-## Controversy {.smaller}
+## Controversy
 
 ::: incremental
 - The application of a forest plot constructed with both uncertainty and
@@ -153,7 +168,18 @@ editor: visual
 
 [^12]: Marier et al. 2022. CPT:PSP
 
-## `R` packages {.smaller}
+-->
+
+## Use *ceteris paribus* forest plots with caution 
+
+* Carefully explain the interpretation to stakeholders
+  * "Illustrate covariate effect estimates"
+  * May appear to contradict other simulations you do
+* They likely aren't going to answer your question
+* Multivariable simulations are likely what you want 
+
+
+## `R` packages  {style="font-size: 28px"}
 
 - `coveffectsplot`[^13]
   - CPT:PSP tutorial:
