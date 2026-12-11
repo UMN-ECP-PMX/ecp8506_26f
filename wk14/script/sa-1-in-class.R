@@ -1,0 +1,206 @@
+#' 
+#' Use mrgsim.sa to do sensitivity analysis and create forest plots
+#' 
+
+library(dplyr)
+library(forcats)
+library(mrgsolve)
+library(here)
+library(ggplot2)
+library(mrgsim.sa)
+library(data.table)
+
+theme_set(theme_bw() + theme(legend.position = "top"))
+
+options(ggplot2.discrete.colour = RColorBrewer::brewer.pal(name = "Dark2", n = 8))
+options(ggplot2.discrete.fill = RColorBrewer::brewer.pal(name = "Dark2", n = 8))
+
+setwd(here("wk14")) # Don't set my computer on fire
+
+#' Sensitivity analysis on a simple PK model 
+mod <- modlib("pk1")
+param(mod)
+
+single <- ev(amt = 100)
+multi  <- mutate(single, ii = 24, addl = 1)
+steady <- mutate(multi, ss = 1)
+
+
+mod %>% 
+  update(outvars = "CP", delta = 0.1, end = 36) %>% 
+  ev(single) %>% 
+  parseq_cv(
+    CL, KA, V  
+  ) %>% 
+  sens_each()  %>%
+  sens_plot()
+
+mod %>% 
+  update(outvars = "CP", delta = 0.1, end = 36) %>% 
+  ev(single) %>% 
+  parseq_cv(
+    CL, KA, V  
+  ) %>% 
+  sens_each()
+
+#' Now, open up our 106 PopPK example and set up 
+mod <- mread("model/pk/simmod/106.cpp", capture = "CL")
+outvars(mod)
+param(mod)
+
+mod <- zero_re(mod)
+mod <- update(mod, delta = 0.1, outvars = c("CL", "IPRED"))
+outvars(mod)
+
+mod %>% 
+  ev(amt = 100, ii = 24, addl = 6) %>% 
+  mrgsim(end = 168) %>%
+  plot()
+
+#' Dose: 100 mg qday at steady state
+sensi <- 
+  mod %>% 
+  ev(steady) %>% 
+  parseq_manual(
+    POP = 1,
+    WT = seq(50, 110, 10), 
+    ALB = seq(2, 7, 1), 
+    EGFR = seq(50, 110, 10)
+  )
+
+out <- sens_each(sensi, recsort = 3)
+
+sens_plot(out, layout = "facet_grid")
+
+sens_plot(out, layout="facet_grid", logy = TRUE)
+
+summ <- summarise(
+  out %>% filter(dv_name=="CL"), 
+  AUC = 100 / first(dv_value),
+  ref = 100 / first(ref_value),
+  .by = c(case, p_name, p_value)
+)
+
+summ
+
+summ <- mutate(summ, rel = AUC / ref)
+summ <- mutate(summ, y = paste(p_name, "=", p_value))
+summ <- mutate(summ, yf = fct_inorder(y))
+
+summ
+
+ggplot(data = summ, aes(x = rel, y = yf, color = p_name)) + 
+  geom_point(size = 3) + 
+  geom_vline(xintercept = 1, lty = 2) + 
+  #scale_x_continuous(breaks = seq(0.5, 2, 0.1), limits = c(0.5,2)) + 
+  labs(
+    x = "AUC (normalized to reference)", 
+    y = "Covariate = level", 
+    color = "Covariate", 
+    title = "Covariate forest plot, no uncertainty", 
+    subtitle = "p = theta(m) * (cov/ref) ** theta(n)"
+  )
+
+summarise(
+  summ, 
+  Min = min(rel), 
+  Max = max(rel), 
+  .by = p_name
+) %>% mutate(range = Max - Min)
+
+
+#' Load bootstrap parameter estimates; no IIV in 
+#' these simulations, so we only need THETA
+post <- fread("data/boot/boot-106-b.csv")
+post <- select(post, contains("THETA"))
+post <- mutate(post, irep = row_number())
+
+
+#' Create a function 
+sim <- function(i, dose) {
+  
+  draw <- slice(post, i)
+
+  mod <- parseq_manual(
+    mod, 
+    POP = 1,
+    WT = seq(50, 90, 10), 
+    ALB = seq(3, 6, 1), 
+    EGFR = seq(50, 110, 10)
+  )
+  
+  out <- 
+    mod %>% 
+    param(draw) %>%
+    ev(dose) %>% 
+    sens_each() %>% 
+    mutate(irep = i)
+  
+  out
+}
+
+#' First, set the reference
+#' 
+#' Regimen
+dose <- ev(amt = 100, ii = 24, addl = 1, ss = 1)
+
+#' Simulate reference across posterior
+ref <- 
+  mod %>% 
+  ev(dose) %>% 
+  idata_set(post) %>% 
+  mrgsim_df()
+
+#' Summarize
+reff <- summarise(
+  ref, 
+  ref = 100/first(CL), 
+  .by = ID
+)
+
+rf <- rename(reff, irep = ID)
+
+#' Simulate across 300 draws from the posterior
+out <- lapply(1:300, sim, dose = dose) 
+out <- rbindlist(out)
+
+#' Join on reference simulation
+out <- left_join(out, rf, by = "irep")
+
+#' Summarize (normalize)
+summ <- summarise(
+  out %>% filter(dv_name=="CL"), 
+  AUC = 100 / first(dv_value),
+  ref = first(ref),
+  .by = c(case, p_name, p_value, irep)
+)
+
+count(summ, p_name, p_value)
+
+summ <- mutate(summ, rel = AUC / ref)
+
+summ2 <- summarise(
+  summ, 
+  median = median(rel), 
+  lower = quantile(rel, 0.025), 
+  upper = quantile(rel, 0.975),
+  .by = c(p_name, p_value)
+)
+
+summ2 <- mutate(summ2, y = paste(p_name, "=", p_value))
+summ2 <- mutate(summ2, yf = fct_inorder(y))
+summ2
+
+ggplot(data = summ2, aes(x = median, y = yf, color = p_name)) + 
+  geom_pointrange(aes(xmin = lower, xmax = upper)) + 
+  geom_vline(xintercept = 1, lty = 2) + 
+  #scale_x_continuous(breaks = seq(0.6, 1.6, 0.1), limits = c(0.7,1.6)) + 
+  labs(
+    x = "AUC (normalized to reference)", 
+    y = "Covariate = level", 
+    color = "Covariate", 
+    title = "Covariate forest plot", 
+    subtitle = "p = theta(m) * (cov/ref) ** theta(n)"
+  )
+
+
