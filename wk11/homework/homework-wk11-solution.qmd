@@ -1,0 +1,332 @@
+---
+title: "Homework week 11"
+format: pdf
+editor: visual
+---
+
+```{r}
+#| echo: false
+
+suppressPackageStartupMessages(library(mrgsolve))
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(here))
+suppressPackageStartupMessages(library(patchwork))
+suppressPackageStartupMessages(library(GGally))
+```
+
+# Background
+
+Drug X is a new compound being developed by pharmaceutical company ABC for the treatment of disease Y. A clinical pharmacokinetic (PK) study has been conducted in adults, and the resulting PK data were used to develop an initial population PK (PopPK) model in NONMEM.
+
+The NONMEM model has been successfully translated into mrgsolve, and the implementation has been validated against the original NONMEM model.
+
+The following files are provided:
+
+- **NONMEM model:** `./wk11/homework/nm-model/106.mod`
+- **NONMEM model outputs:** `./wk11/homework/nm-model/106/`
+- **NONMEM analysis dataset:** `./wk11/homework/data/analysis3.csv`
+- **mrgsolve model:** `./wk11/homework/mrg-model/106.cpp`
+- **Model validation report:** `./wk11/homework/validation.pdf`
+- **Model validation source file:** `./wk11/homework/validation.qmd`
+
+The recommended adult dose of Drug X is 100 $\mu$g once daily (q.d.).
+
+\newpage
+
+# Question 1: Individual Exposure Prediction Using EBEs
+
+The clinical development team at company ABC plans to conduct an exposure-response analysis in adults. To support this analysis, the team has requested individual exposure estimates, specifically the maximum plasma concentration ($C_{\max}$) and the area under the concentration-time curve from time zero to infinity ($AUC_{0-\infty}$), following a single 100 $\mu$g dose of Drug X.
+
+Using the provided PopPK model, estimate $C_{\max}$ and $AUC_{0-\infty}$ for each individual in the original analysis dataset (`./wk11/homework/data/analysis3.csv`).
+
+**Hints:**
+
+- Perform an empirical Bayes estimate (EBE)-based simulation using the individual ETA estimates from `./wk11/homework/mrg-model/106/106par.tab`.
+
+- Use individual predicted concentrations (`IPRED`) to calculate $C_{\max}$.
+
+- Calculate $AUC_{0-\infty}$ using the following equation:
+
+  $$AUC_{0-\infty} = \frac{Dose}{CL/F}$$
+
+  where $CL/F$ is the individual apparent clearance.
+
+\newpage
+
+## Question 1 Answer:
+
+- Load mrgsolve model
+
+```{r}
+#| echo: true
+#| warning: true
+runno <- "106"
+mod <- mread(here("wk11/homework/mrg-model", paste0(runno, ".cpp")))
+```
+
+- Check model code
+
+```{r}
+#| echo: true
+see(mod)
+```
+
+- Load analysis data
+
+```{r}
+#| echo: true
+csv <- read_csv(here("wk11/homework/data/analysis3.csv"), na = ".")
+head(csv, n = 3)
+```
+
+- Load NONMEM estimated ETAs
+
+```{r}
+#| echo: true
+etas <- read_table(here("wk11/homework/nm-model", runno, 
+                        paste0(runno, "par.tab")), 
+                  skip = 1) %>% 
+  dplyr::select(matches("NUM|ETA"))
+```
+
+- Put together a simulation dataset
+
+```{r}
+# Merge analysis data and ETAs 
+data <- left_join(csv, etas, by = "NUM")
+
+# Extract covariates and ETAs
+data <- distinct(data, ID, WT, EGFR, ALB, AGE, ETA1, ETA2, ETA3)
+
+# Add dosing records
+data <- data %>% mutate(AMT=100, EVID=1, CMT=1, TIME=0)
+```
+
+- Simulation
+
+```{r}
+#| echo: true
+
+out <- mrgsim(
+  zero_re(mod), 
+  data, 
+  # Specify the source of ETA values coming from data
+  etasrc = "data.all",
+  # Take observation records only
+  obsonly = TRUE, 
+  # Specify the output format as dataframe (df)
+  output = "df", 
+  # Limit the number of output digits to 5 (what `NONMEM` is giving).
+  digits = 5
+) 
+```
+
+- Check simulated profiles
+
+```{r}
+#| echo: true
+ggplot(out, aes(x=TIME, y=IPRED, group=ID))+
+  xlab("Time (hours)")+ylab("Concentrations (mcg/mL)")+
+  geom_line()+theme_bw()
+```
+
+- Summarize exposures
+
+```{r}
+#| echo: true
+
+exposures <- out %>% group_by(ID) %>% 
+  summarise(cmax = max(IPRED), 
+            auc = 100/first(CL))
+
+p1 <- ggplot(exposures, aes(x=cmax))+geom_histogram(bins = 30)+
+  xlab("Cmax (mcg/mL)")+theme_bw()
+p2 <- ggplot(exposures, aes(x=auc))+geom_histogram(bins = 30)+
+  xlab("AUC_0-inf (mcg*hour/mL)")+theme_bw()
+
+p1 + p2
+```
+
+\newpage
+
+# Question 2: Exposure Matching Between Adults and Adolescents
+
+Company ABC is planning a clinical PK study in adolescents aged 12–18 years. Before initiating the study, the clinical development team would like to identify potential adolescent dose levels that achieve systemic exposure comparable to that observed in adults following a single 100 $\mu$g dose of Drug X.
+
+You are tasked with using the established PopPK model to conduct virtual population simulations and evaluate potential adolescent dosing strategies.
+
+## 2.1 Virtual Population Generation
+
+Generate two virtual populations: one representing adults and the other representing adolescents. Each population should contain 100 virtual individuals.
+
+A dataset containing demographic information from the National Health and Nutrition Examination Survey (NHANES) is provided at:
+
+`./wk11/homework/data/nhanes-pop.csv`
+
+**Hints:**
+
+- Separate the NHANES dataset into adult and adolescent populations based on age.
+- Generate 100 virtual individuals for each population using either:
+  - A **resampling-based approach**, in which individuals are sampled from the observed demographic data.
+  - A **distribution-based approach**, in which demographic variables are simulated from distributions estimated using the NHANES data.
+- Preserve realistic demographic distributions and relationships between covariates when generating the virtual populations.
+
+\newpage
+
+### Question 2.1 Answer:
+
+- Load NHANES data
+
+```{r}
+#| echo: true
+covar <- read.csv(here("wk11/homework/data/nhanes-pop.csv"), header = TRUE)
+```
+
+- Simulate virtual population using a resample-based method
+
+```{r}
+#| echo: true
+cont_cov <- c("AGE", "EGFR", "WT", "ALB")
+
+withr::with_seed(
+  seed=720,
+  adults <- covar %>% 
+    filter(AGE > 18) %>%
+    sample_n(size = 100,replace = T) %>% 
+    dplyr::select(all_of(cont_cov), SEX) %>% 
+    mutate(SEX=as.factor(SEX))
+)
+
+withr::with_seed(
+  seed=623, 
+  adolescents <- covar %>% 
+    filter(AGE > 12 & AGE <= 18) %>% 
+    sample_n(size = 100,replace = T) %>% 
+    dplyr::select(all_of(cont_cov), SEX) %>% 
+    mutate(SEX=as.factor(SEX))
+  )
+```
+
+- Visualize covariate distributions
+
+```{r}
+#| echo: true
+#| warning: false
+#| message: false
+ggpairs(adults, columns=cont_cov, aes(color=SEX, alpha=0.5), title="Adults")
+```
+
+```{r}
+#| echo: true
+#| warning: false
+#| message: false
+ggpairs(adolescents, columns=cont_cov, aes(color=SEX, alpha=0.5), title="Adolescents")
+```
+
+\newpage
+
+## 2.2 Exposure Matching and Dose Selection
+
+Using the virtual populations generated in Question 2.1 and the provided PopPK model:
+
+1.  Simulate the distribution of $AUC_{0-\infty}$ in virtual adults following a single 100 $\mu$g dose of Drug X.
+2.  Simulate the distribution of $AUC_{0-\infty}$ in virtual adolescents following single doses of Drug X at several candidate dose levels.
+3.  Compare the simulated exposure distributions between adults and adolescents.
+4.  Based on your simulation results, recommend an adolescent dose (or dose range) that achieves exposure comparable to the adult reference population. Briefly justify your recommendation.
+
+\newpage
+
+### Question 2.2 Answer:
+
+- Check if missing input variables
+
+```{r}
+#| echo: true
+inventory(mod, adults)
+```
+
+```{r}
+#| echo: true
+inventory(mod, adolescents)
+```
+
+- Simulate 100 $\mu$g single dose in adults
+
+```{r}
+#| echo: true
+adults <- adults %>% 
+  mutate(AMT=100, CMT=1, EVID=1, TIME=0) %>% 
+  mutate(ID=1:n()) %>% 
+  mutate(DOSE=100)
+
+withr::with_seed(
+  seed=123, 
+  out_adults <- mod %>% 
+    data_set(adults) %>% 
+    mrgsim_df(recover="SEX,DOSE", obsonly=TRUE) %>% 
+    mutate(AUC=DOSE/CL) %>% 
+    mutate(pop="Adults") %>% 
+    mutate(group=paste0("Adults: ", DOSE, " ug"))
+  )
+
+head(out_adults)
+```
+
+- Simulate 60, 80, 100, 120, 140 $\mu$g single dose in adolescents
+
+```{r}
+#| echo: true
+
+out_adolescents <- map(seq(60, 140, 20), function(dose){
+  
+  dat <- adolescents %>% 
+    mutate(AMT=dose, CMT=1, EVID=1, TIME=0) %>% 
+    mutate(ID=1:n()) %>% 
+    mutate(DOSE=dose)
+  
+  withr::with_seed(
+  seed=321, 
+  out <- mod %>% 
+    data_set(dat) %>% 
+    mrgsim_df(recover="SEX,DOSE", obsonly=TRUE) %>% 
+    mutate(AUC=DOSE/CL) %>% 
+    mutate(pop="Adolescents") %>% 
+    mutate(group=paste0("Adolescents: ", DOSE, " ug"))
+  )
+  
+  return(out)
+}) %>% bind_rows()
+
+head(out_adolescents)
+```
+
+- Comparison
+
+```{r}
+#| echo: true
+
+bind_rows(out_adults, out_adolescents) %>% 
+  mutate(group=fct_inorder(group)) %>% 
+  ggplot()+
+  geom_boxplot(aes(x=group, y=AUC, group=group, fill=pop))+
+  geom_hline(aes(yintercept=quantile(out_adults$AUC, 0.75)), linetype=2)+
+  geom_hline(aes(yintercept=quantile(out_adults$AUC, 0.25)), linetype=2)+
+  xlab("")+ylab("AUC_0-inf (mcg*hour/mL)")+
+  theme_bw()+
+  theme(axis.text.x = element_text(angle=30, hjust=1), 
+        legend.title = element_blank(), 
+        legend.position = "bottom")
+```
+
+I will recommend a dose of 120 $\mu$g in adolescents based on this graph. Some numerical metrics would be highly recommended as well (e.g., exposure ratios). 
+
+\newpage
+
+## Session information
+
+As a good practice, you may want to record the session info everytime you develop a script.
+
+```{r}
+#| echo: true
+sessioninfo::session_info()
+```
